@@ -1,0 +1,1631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AWS Resource Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f7fa;
+            color: #2c3e50;
+            line-height: 1.6;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 2rem;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .header .meta {
+            opacity: 0.9;
+            font-size: 0.9rem;
+            margin-top: 0.5rem;
+        }
+        
+        .header .meta span {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 4px;
+            margin: 0.25rem;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 1.5rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        
+        .card h2 {
+            font-size: 1.2rem;
+            margin-bottom: 1rem;
+            color: #667eea;
+            border-bottom: 2px solid #f0f0f0;
+            padding-bottom: 0.5rem;
+        }
+        
+        .stat {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.75rem 0;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .stat:last-child {
+            border-bottom: none;
+        }
+        
+        .stat-label {
+            font-weight: 500;
+            color: #555;
+        }
+        
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .severity-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+        
+        .severity-critical {
+            background: #fee;
+            color: #c00;
+        }
+        
+        .severity-high {
+            background: #ffe8e8;
+            color: #d63031;
+        }
+        
+        .severity-medium {
+            background: #fff3e0;
+            color: #f39c12;
+        }
+        
+        .severity-low {
+            background: #e3f2fd;
+            color: #2196f3;
+        }
+        
+        .severity-info {
+            background: #f0f0f0;
+            color: #666;
+        }
+        
+        .chart-container {
+            position: relative;
+            height: 300px;
+            margin-top: 1rem;
+        }
+        
+        .findings-list {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .finding {
+            padding: 1rem;
+            margin-bottom: 0.75rem;
+            border-left: 4px solid #667eea;
+            background: #f8f9fa;
+            border-radius: 4px;
+        }
+        
+        .finding-title {
+            font-weight: bold;
+            margin-bottom: 0.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .finding-description {
+            color: #666;
+            font-size: 0.9rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .finding-resource {
+            font-family: monospace;
+            background: #fff;
+            padding: 0.25rem 0.5rem;
+            border-radius: 3px;
+            font-size: 0.85rem;
+            display: inline-block;
+            margin-top: 0.25rem;
+        }
+        
+        .finding-recommendation {
+            color: #27ae60;
+            font-size: 0.85rem;
+            margin-top: 0.5rem;
+            padding-left: 1rem;
+            border-left: 2px solid #27ae60;
+        }
+        
+        .summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .summary-card {
+            background: white;
+            padding: 1.5rem;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        
+        .summary-card .number {
+            font-size: 2.5rem;
+            font-weight: bold;
+            color: #667eea;
+            margin-bottom: 0.5rem;
+        }
+        
+        .summary-card .label {
+            color: #666;
+            font-size: 0.9rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .tab-container {
+            margin-bottom: 2rem;
+        }
+        
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            border-bottom: 2px solid #e0e0e0;
+        }
+        
+        .tab {
+            padding: 0.75rem 1.5rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            font-size: 1rem;
+            color: #666;
+            border-bottom: 3px solid transparent;
+            transition: all 0.2s;
+        }
+        
+        .tab:hover {
+            color: #667eea;
+        }
+        
+        .tab.active {
+            color: #667eea;
+            border-bottom-color: #667eea;
+            font-weight: bold;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+            font-size: 0.9rem;
+        }
+        
+        th, td {
+            padding: 0.75rem;
+            text-align: left;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        th {
+            background: #f8f9fa;
+            font-weight: bold;
+            color: #667eea;
+            position: sticky;
+            top: 0;
+        }
+        
+        tbody tr:hover {
+            background: #f8f9fa;
+        }
+        
+        code {
+            background: #f0f0f0;
+            padding: 0.2rem 0.4rem;
+            border-radius: 3px;
+            font-family: 'Monaco', 'Courier New', monospace;
+            font-size: 0.85em;
+        }
+        
+        h3 {
+            font-size: 1rem;
+            color: #555;
+            margin-top: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+        
+        .no-data {
+            text-align: center;
+            padding: 2rem;
+            color: #999;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔍 AWS Resource Dashboard</h1>
+        <div class="meta">
+            <span>Account: 579272758571</span> | 
+            <span>Profile: netmore57</span> | 
+            <span>Region: eu-central-1</span> | 
+            <span>Scan Time: 2025-11-12T09:08:55.643987</span>
+        </div>
+    </div>
+    
+    <div class="container">
+
+        <div class="summary-grid">
+            <div class="summary-card">
+                <div class="number">13</div>
+                <div class="label">Total Findings</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" style="color: #c00;">0</div>
+                <div class="label">Critical</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" style="color: #d63031;">1</div>
+                <div class="label">High</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" style="color: #f39c12;">6</div>
+                <div class="label">Medium</div>
+            </div>
+            <div class="summary-card">
+                <div class="number" style="color: #2196f3;">3</div>
+                <div class="label">Low</div>
+            </div>
+        </div>
+        
+        <div class="grid">
+            <div class="card">
+                <h2>📊 Resources by Category</h2>
+                <div class="chart-container">
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+
+            <div class="card">
+                <h2>Network And Dns</h2>
+
+                <div class="stat">
+                    <span class="stat-label">VPC</span>
+                    <span class="stat-value">2</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">ROUTE53</span>
+                    <span class="stat-value">1</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">ELB</span>
+                    <span class="stat-value">1</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">API_GATEWAY</span>
+                    <span class="stat-value">2</span>
+                </div>
+
+            </div>
+
+            <div class="card">
+                <h2>Compute</h2>
+
+                <div class="stat">
+                    <span class="stat-label">EC2</span>
+                    <span class="stat-value">2</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">TRANSFER_FAMILY</span>
+                    <span class="stat-value">1</span>
+                </div>
+
+            </div>
+
+            <div class="card">
+                <h2>Security</h2>
+
+                <div class="stat">
+                    <span class="stat-label">WAF</span>
+                    <span class="stat-value">1</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">SECURITY_HUB</span>
+                    <span class="stat-value">1</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">COGNITO</span>
+                    <span class="stat-value">1</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">KMS</span>
+                    <span class="stat-value">0</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">SECRETS_MANAGER</span>
+                    <span class="stat-value">1</span>
+                </div>
+
+            </div>
+
+            <div class="card">
+                <h2>Data</h2>
+
+                <div class="stat">
+                    <span class="stat-label">RDS</span>
+                    <span class="stat-value">0</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">S3</span>
+                    <span class="stat-value">12</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">SQS</span>
+                    <span class="stat-value">9</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">BACKUP</span>
+                    <span class="stat-value">2</span>
+                </div>
+
+            </div>
+
+            <div class="card">
+                <h2>Observability</h2>
+
+                <div class="stat">
+                    <span class="stat-label">XRAY</span>
+                    <span class="stat-value">1</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">CONFIG</span>
+                    <span class="stat-value">25</span>
+                </div>
+
+                <div class="stat">
+                    <span class="stat-label">SYSTEMS_MANAGER</span>
+                    <span class="stat-value">10</span>
+                </div>
+
+            </div>
+
+        </div>
+
+        <h2 style="margin: 2rem 0 1rem 0; font-size: 1.5rem; color: #667eea;">📋 Detailed Resources</h2>
+
+        <div class="card">
+            <h2>VPC</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">VPCs</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>VPC ID</th>
+                        <th>Name</th>
+                        <th>CIDR Block</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><code>vpc-06525c41065ac9796</code></td>
+                        <td>iot-sim-landingpage-vpc</td>
+                        <td>10.0.0.0/16</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>vpc-02b66aa20dfb72441</code></td>
+                        <td>prod</td>
+                        <td>172.16.0.0/16</td>
+                    </tr>
+
+                </tbody>
+            </table>
+
+            <h3 style="margin-top: 1.5rem; color: #555;">Subnets</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Subnet ID</th>
+                        <th>VPC</th>
+                        <th>CIDR</th>
+                        <th>AZ</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><code>subnet-08179c78fbb8355c2</code></td>
+                        <td><code>vpc-02b66aa20dfb72441</code></td>
+                        <td>172.16.1.0/24</td>
+                        <td>eu-central-1b</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-07f6f0d6609c8218e</code></td>
+                        <td><code>vpc-06525c41065ac9796</code></td>
+                        <td>10.0.2.0/24</td>
+                        <td>eu-central-1b</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-0c1fe924607a29166</code></td>
+                        <td><code>vpc-02b66aa20dfb72441</code></td>
+                        <td>172.16.4.0/24</td>
+                        <td>eu-central-1a</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-052d8be7cfd4fb183</code></td>
+                        <td><code>vpc-06525c41065ac9796</code></td>
+                        <td>10.0.1.0/24</td>
+                        <td>eu-central-1a</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-07663e90bcf17f7ed</code></td>
+                        <td><code>vpc-02b66aa20dfb72441</code></td>
+                        <td>172.16.6.0/24</td>
+                        <td>eu-central-1c</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-060ec5493db94dcf8</code></td>
+                        <td><code>vpc-02b66aa20dfb72441</code></td>
+                        <td>172.16.32.0/20</td>
+                        <td>eu-central-1b</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-03f5e459f7dc0f757</code></td>
+                        <td><code>vpc-02b66aa20dfb72441</code></td>
+                        <td>172.16.2.0/24</td>
+                        <td>eu-central-1c</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-02dc1b426b98e5631</code></td>
+                        <td><code>vpc-02b66aa20dfb72441</code></td>
+                        <td>172.16.5.0/24</td>
+                        <td>eu-central-1b</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-0cf5fc541d78784c2</code></td>
+                        <td><code>vpc-06525c41065ac9796</code></td>
+                        <td>10.0.101.0/24</td>
+                        <td>eu-central-1a</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-089bc40e239346c7f</code></td>
+                        <td><code>vpc-02b66aa20dfb72441</code></td>
+                        <td>172.16.16.0/20</td>
+                        <td>eu-central-1a</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-0f804ab58593ae2c0</code></td>
+                        <td><code>vpc-06525c41065ac9796</code></td>
+                        <td>10.0.102.0/24</td>
+                        <td>eu-central-1b</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-04b936fa8f47ed561</code></td>
+                        <td><code>vpc-02b66aa20dfb72441</code></td>
+                        <td>172.16.48.0/20</td>
+                        <td>eu-central-1c</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>subnet-0b4b2ce54703f5239</code></td>
+                        <td><code>vpc-02b66aa20dfb72441</code></td>
+                        <td>172.16.0.0/24</td>
+                        <td>eu-central-1a</td>
+                    </tr>
+
+                </tbody>
+            </table>
+
+        </div>
+
+        <div class="card">
+            <h2>ROUTE53</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">Hosted Zones</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "id": "Z07957983R63B4HUDD8KW",
+    "name": "iot-sim.tech.",
+    "record_count": 45
+  }
+]</pre>
+            </div>
+
+        </div>
+
+        <div class="card">
+            <h2>ELB</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">Application/Network Load Balancers</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Name</th>
+                        <th>DNS Name</th>
+                        <th>Scheme</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><code>iot-sim-landingpage</code></td>
+                        <td><code>iot-sim-landingpage-313282352.eu-central-1.elb.amazonaws.com</code></td>
+                        <td>internet-facing</td>
+                    </tr>
+
+                </tbody>
+            </table>
+
+        </div>
+
+        <div class="card">
+            <h2>API_GATEWAY</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">Http Apis</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "id": "9bcbhbt2md",
+    "name": "prod-iot-sim-http-api",
+    "protocol": "HTTP"
+  },
+  {
+    "id": "yn5zsabvp0",
+    "name": "prod-abq-packaging-api",
+    "protocol": "HTTP"
+  }
+]</pre>
+            </div>
+
+        </div>
+
+        <div class="card">
+            <h2>EC2</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">Instances</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Instance ID</th>
+                        <th>Name</th>
+                        <th>Type</th>
+                        <th>State</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><code>i-0480aa8f54b27ed3c</code></td>
+                        <td>iot-sim-landingpage-wordpress</td>
+                        <td>t3a.small</td>
+                        <td><span style="color: #95a5a6; font-weight: bold;">stopped</span></td>
+                    </tr>
+
+                    <tr>
+                        <td><code>i-0784b5f4c8a40b564</code></td>
+                        <td>Wordpress - MAIN</td>
+                        <td>t3.medium</td>
+                        <td><span style="color: #95a5a6; font-weight: bold;">stopped</span></td>
+                    </tr>
+
+                </tbody>
+            </table>
+
+            <h3 style="margin-top: 1.5rem; color: #555;">Elastic IPs</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Public IP</th>
+                        <th>Allocation ID</th>
+                        <th>Status</th>
+                        <th>Associated With</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><code>18.197.187.205</code></td>
+                        <td><code>eipalloc-0f714e482bdd21700</code></td>
+                        <td><span style="color: #e74c3c; font-weight: bold;">⚠️ Unassociated</span></td>
+                        <td>eni-01b8e65e34f2f70b3</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>3.74.125.168</code></td>
+                        <td><code>eipalloc-0f1092da7d5bef0c8</code></td>
+                        <td><span style="color: #e74c3c; font-weight: bold;">⚠️ Unassociated</span></td>
+                        <td>eni-0ad04b25b629bb593</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>3.74.87.188</code></td>
+                        <td><code>eipalloc-064e414af4a0d3a2d</code></td>
+                        <td><span style="color: #27ae60; font-weight: bold;">✅ Associated</span></td>
+                        <td>i-0784b5f4c8a40b564</td>
+                    </tr>
+
+                </tbody>
+            </table>
+
+        </div>
+
+        <div class="card">
+            <h2>TRANSFER_FAMILY</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">Servers</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "id": "s-234285de66d945359",
+    "state": "ONLINE",
+    "endpoint_type": "VPC",
+    "protocols": [
+      "SFTP"
+    ]
+  }
+]</pre>
+            </div>
+
+        </div>
+
+        <div class="card">
+            <h2>WAF</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">Regional Web Acls</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "name": "iot-sim-acl-wordpress",
+    "id": "4ffca8fb-71f8-4b11-b4a9-8fe57e686671"
+  }
+]</pre>
+            </div>
+
+        </div>
+
+        <div class="card">
+            <h2>SECURITY_HUB</h2>
+
+        </div>
+
+        <div class="card">
+            <h2>COGNITO</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">User Pools</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "id": "eu-central-1_nKlkQggCZ",
+    "name": "iot-sim-prod",
+    "status": null,
+    "estimated_users": 1856
+  }
+]</pre>
+            </div>
+
+        </div>
+
+        <div class="card">
+            <h2>KMS</h2>
+
+        </div>
+
+        <div class="card">
+            <h2>SECRETS_MANAGER</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">Secrets</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "name": "prod-aurora-master-20221011133357610400000003",
+    "arn": "arn:aws:secretsmanager:eu-central-1:579272758571:secret:prod-aurora-master-20221011133357610400000003-YGF2p9",
+    "last_changed": "2025-10-24T11:12:24.093000+03:00"
+  }
+]</pre>
+            </div>
+
+        </div>
+
+        <div class="card">
+            <h2>RDS</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">DB Instances</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Instance ID</th>
+                        <th>Engine</th>
+                        <th>Version</th>
+                        <th>Class</th>
+                        <th>Status</th>
+                        <th>Storage (GB)</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><code>prod-aurora-db-postgres</code></td>
+                        <td>aurora-postgresql</td>
+                        <td>13.20</td>
+                        <td>db.serverless</td>
+                        <td>available</td>
+                        <td>1</td>
+                    </tr>
+
+                </tbody>
+            </table>
+
+            <h3 style="margin-top: 1.5rem; color: #555;">DB Clusters</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Cluster ID</th>
+                        <th>Engine</th>
+                        <th>Status</th>
+                        <th>Members</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><code>prod-aurora-db-postgres</code></td>
+                        <td>aurora-postgresql</td>
+                        <td>available</td>
+                        <td>1</td>
+                    </tr>
+
+                </tbody>
+            </table>
+
+        </div>
+
+        <div class="card">
+            <h2>S3</h2>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Bucket Name</th>
+                        <th>Region</th>
+                        <th>Versioning</th>
+                        <th>Encrypted</th>
+                        <th>Created</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><code>cdk-hnb659fds-assets-579272758571-eu-central-1</code></td>
+                        <td>eu-central-1</td>
+                        <td>✅ Enabled</td>
+                        <td>✅ True</td>
+                        <td>2025-11-06</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>cf-templates-hunvl8ii5ezw-us-east-1</code></td>
+                        <td>us-east-1</td>
+                        <td>⚠️ Disabled</td>
+                        <td>✅ True</td>
+                        <td>2022-05-20</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>config-bucket-579272758571</code></td>
+                        <td>eu-central-1</td>
+                        <td>⚠️ Disabled</td>
+                        <td>✅ True</td>
+                        <td>2025-05-13</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>iot-sim-frontend-bucket-prod</code></td>
+                        <td>eu-central-1</td>
+                        <td>⚠️ Disabled</td>
+                        <td>✅ True</td>
+                        <td>2025-11-06</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>iot-sim-prod-acces-logs</code></td>
+                        <td>eu-central-1</td>
+                        <td>⚠️ Disabled</td>
+                        <td>✅ True</td>
+                        <td>2024-11-20</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>iot-sim-prod-infra-terraform-states</code></td>
+                        <td>eu-central-1</td>
+                        <td>✅ Enabled</td>
+                        <td>✅ True</td>
+                        <td>2025-11-06</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>iot-sim-prod-upload</code></td>
+                        <td>eu-central-1</td>
+                        <td>⚠️ Disabled</td>
+                        <td>✅ True</td>
+                        <td>2025-11-06</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>iot-sim-wordpress-prod-backup-bucket</code></td>
+                        <td>eu-central-1</td>
+                        <td>✅ Enabled</td>
+                        <td>✅ True</td>
+                        <td>2025-11-06</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>prod-abq-packaging-web-sites3bucket2b2851f3-ppr7rotwo8wl</code></td>
+                        <td>eu-central-1</td>
+                        <td>⚠️ Disabled</td>
+                        <td>✅ True</td>
+                        <td>2025-11-06</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>prod-developer-iot-sim20230413065735079000000001</code></td>
+                        <td>eu-central-1</td>
+                        <td>⚠️ Disabled</td>
+                        <td>✅ True</td>
+                        <td>2025-11-06</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>sstbootstrap-eucentral134f82fae-vddxngwwtpy3</code></td>
+                        <td>eu-central-1</td>
+                        <td>⚠️ Disabled</td>
+                        <td>✅ True</td>
+                        <td>2025-11-06</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>tfstate-iot-sim-prod-landingpage</code></td>
+                        <td>eu-central-1</td>
+                        <td>✅ Enabled</td>
+                        <td>✅ True</td>
+                        <td>2025-11-06</td>
+                    </tr>
+
+                </tbody>
+            </table>
+
+        </div>
+
+        <div class="card">
+            <h2>SQS</h2>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Queue Name</th>
+                        <th>Approx. Messages</th>
+                    </tr>
+                </thead>
+                <tbody>
+
+                    <tr>
+                        <td><code>melita-cdr-ingestion</code></td>
+                        <td>0</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>prod-change-sim-activation-state</code></td>
+                        <td>0</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>prod-event-notification</code></td>
+                        <td>0</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>prod-import-sim</code></td>
+                        <td>0</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>prod-melita-api-callback</code></td>
+                        <td>0</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>prod-melita-cdr-ingestion</code></td>
+                        <td>0</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>prod-standard-dead-letter-queue</code></td>
+                        <td>0</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>prod-subscription-handling</code></td>
+                        <td>0</td>
+                    </tr>
+
+                    <tr>
+                        <td><code>prod-woocommerce-webhook</code></td>
+                        <td>0</td>
+                    </tr>
+
+                </tbody>
+            </table>
+
+        </div>
+
+        <div class="card">
+            <h2>BACKUP</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">Backup Plans</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "name": "timestream-daily-35day-retention",
+    "id": "b35a4824-5909-4abb-a956-30311b49b15a"
+  }
+]</pre>
+            </div>
+
+            <h3 style="margin-top: 1rem; color: #555;">Backup Vaults</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "name": "Default"
+  }
+]</pre>
+            </div>
+
+        </div>
+
+        <div class="card">
+            <h2>XRAY</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">Sampling Rules</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "name": "Default"
+  }
+]</pre>
+            </div>
+
+        </div>
+
+        <div class="card">
+            <h2>CONFIG</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">Recorders</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "name": "default",
+    "recording": false
+  }
+]</pre>
+            </div>
+
+            <h3 style="margin-top: 1rem; color: #555;">Rules</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "name": "securityhub-access-keys-rotated-7068af84",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-acm-certificate-expiration-check-ae17710e",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-acm-certificate-rsa-check-da0a8502",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-acm-pca-root-ca-disabled-1103e684",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-alb-desync-mode-check-039c696d",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-alb-http-drop-invalid-header-enabled-91cd1297",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-alb-http-to-https-redirection-check-57772960",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-api-gw-associated-with-waf-f0443e95",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-api-gw-cache-encrypted-a20df6ae",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-api-gw-execution-logging-enabled-cffaba79",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-api-gw-ssl-enabled-b026dc26",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-api-gw-xray-enabled-dd6ae66a",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-api-gwv2-access-logs-enabled-8ecd8124",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-api-gwv2-authorization-type-configured-32cb3994",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-appsync-authorization-check-1fc1c69e",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-appsync-cache-ct-encryption-at-rest-5d16a8be",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-appsync-cache-ct-encryption-in-transit-03e3b8d7",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-appsync-logging-enabled-925e8817",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-athena-workgroup-logging-enabled-88029a19",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-aurora-mysql-backtracking-enabled-d3de627c",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-aurora-mysql-cluster-audit-logging-e16a3597",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-autoscaling-group-elb-healthcheck-required-f93af2f5",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-autoscaling-launch-config-public-ip-disabled-10da69cf",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-autoscaling-launch-template-b00b491a",
+    "state": "ACTIVE"
+  },
+  {
+    "name": "securityhub-autoscaling-launchconfig-requires-imdsv2-4a072ce3",
+    "state": "ACTIVE"
+  }
+]</pre>
+            </div>
+
+        </div>
+
+        <div class="card">
+            <h2>SYSTEMS_MANAGER</h2>
+
+            <h3 style="margin-top: 1rem; color: #555;">Parameters</h3>
+            <div style="max-height: 300px; overflow-y: auto;">
+                <pre style="background: #f8f9fa; padding: 1rem; border-radius: 4px; font-size: 0.85rem;">[
+  {
+    "name": "/cdk-bootstrap/hnb659fds/version",
+    "type": "String"
+  },
+  {
+    "name": "/prod/ApcoPay/Api/AuthBase64",
+    "type": "SecureString"
+  },
+  {
+    "name": "/prod/ApcoPay/Api/BaseUrl",
+    "type": "String"
+  },
+  {
+    "name": "/prod/ApcoPay/Api/Callback",
+    "type": "String"
+  },
+  {
+    "name": "/prod/ApcoPay/Api/IsTest",
+    "type": "String"
+  },
+  {
+    "name": "/prod/ApcoPay/Api/SignatureSecret",
+    "type": "SecureString"
+  },
+  {
+    "name": "/prod/CDR/datavolumeNotificationInternalBcc",
+    "type": "String"
+  },
+  {
+    "name": "/prod/Cognito/UserPoolId",
+    "type": "String"
+  },
+  {
+    "name": "/prod/Email/DefaultSenderEmail",
+    "type": "String"
+  },
+  {
+    "name": "AmazonCloudWatch-ApplicationInsights-SSMParameterForApplicationInsightsIotSimELBV2appiotsimlandingpage",
+    "type": "String"
+  }
+]</pre>
+            </div>
+
+        </div>
+
+        <div class="card">
+            <h2>⚠️ Best Practices Findings</h2>
+            
+            <div class="tab-container">
+                <div class="tabs">
+                    <button class="tab active" onclick="showTab('all')">All</button>
+                    <button class="tab" onclick="showTab('critical')">Critical</button>
+                    <button class="tab" onclick="showTab('high')">High</button>
+                    <button class="tab" onclick="showTab('medium')">Medium</button>
+                    <button class="tab" onclick="showTab('low')">Low</button>
+                </div>
+                
+                <div id="all" class="tab-content active">
+                    <div class="findings-list">
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[VPC] Default security group exists</span>
+                                <span class="severity-badge severity-low">LOW</span>
+                            </div>
+                            <div class="finding-description">Default security groups should not be used</div>
+
+                            <div class="finding-resource">Resource: sg-0eec1a6ee15b0ce4f</div>
+
+                            <div class="finding-recommendation">💡 Create custom security groups with least privilege access</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[VPC] Default security group exists</span>
+                                <span class="severity-badge severity-low">LOW</span>
+                            </div>
+                            <div class="finding-description">Default security groups should not be used</div>
+
+                            <div class="finding-resource">Resource: sg-0327fed6f6362e111</div>
+
+                            <div class="finding-recommendation">💡 Create custom security groups with least privilege access</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[ELB] Internet-facing load balancers detected</span>
+                                <span class="severity-badge severity-info">INFO</span>
+                            </div>
+                            <div class="finding-description">1 internet-facing ALB/NLB(s) found</div>
+
+                            <div class="finding-recommendation">💡 Ensure WAF is enabled and proper security groups are configured</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[API Gateway] API Gateway logging recommendation</span>
+                                <span class="severity-badge severity-info">INFO</span>
+                            </div>
+                            <div class="finding-description">Ensure CloudWatch logging is enabled for all API stages</div>
+
+                            <div class="finding-recommendation">💡 Enable execution logging and access logging for monitoring and troubleshooting</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[EC2] Stopped EC2 instances</span>
+                                <span class="severity-badge severity-low">LOW</span>
+                            </div>
+                            <div class="finding-description">2 stopped instance(s) still incurring EBS costs</div>
+
+                            <div class="finding-recommendation">💡 Review stopped instances and terminate if no longer needed</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[EC2] Unassociated Elastic IPs</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">2 Elastic IP(s) not associated with any instance</div>
+
+                            <div class="finding-recommendation">💡 Release unused Elastic IPs to avoid unnecessary charges ($0.005/hour per unassociated EIP)</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[EC2] Unassociated Elastic IP</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">Elastic IP not associated with any resource</div>
+
+                            <div class="finding-resource">Resource: 18.197.187.205</div>
+
+                            <div class="finding-recommendation">💡 Associate with an instance or release to avoid charges</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[EC2] Unassociated Elastic IP</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">Elastic IP not associated with any resource</div>
+
+                            <div class="finding-resource">Resource: 3.74.125.168</div>
+
+                            <div class="finding-recommendation">💡 Associate with an instance or release to avoid charges</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[Cognito] Cognito MFA recommendation</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">Ensure MFA is enabled for Cognito user pools</div>
+
+                            <div class="finding-recommendation">💡 Enable MFA for all user pools to enhance security</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[RDS] RDS best practices check</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">Verify instance prod-aurora-db-postgres configuration</div>
+
+                            <div class="finding-resource">Resource: prod-aurora-db-postgres</div>
+
+                            <div class="finding-recommendation">💡 Ensure: Multi-AZ enabled, automated backups enabled, encryption at rest, minor version auto-upgrade</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[S3] S3 versioning not enabled</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">8 bucket(s) without versioning</div>
+
+                            <div class="finding-recommendation">💡 Enable versioning for data protection and recovery</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[S3] S3 lifecycle policies recommendation</span>
+                                <span class="severity-badge severity-info">INFO</span>
+                            </div>
+                            <div class="finding-description">Review lifecycle policies for cost optimization</div>
+
+                            <div class="finding-recommendation">💡 Configure lifecycle policies to transition old data to cheaper storage classes or delete</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[CloudWatch] No CloudWatch alarms configured</span>
+                                <span class="severity-badge severity-high">HIGH</span>
+                            </div>
+                            <div class="finding-description">Critical resources without monitoring alarms</div>
+
+                            <div class="finding-recommendation">💡 Configure CloudWatch alarms for CPU, memory, disk, and application metrics</div>
+
+                        </div>
+
+                    </div>
+                </div>
+
+                <div id="critical" class="tab-content">
+                    <div class="findings-list">
+
+                        <div class="no-data">No critical severity findings</div>
+
+                    </div>
+                </div>
+
+                <div id="high" class="tab-content">
+                    <div class="findings-list">
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[CloudWatch] No CloudWatch alarms configured</span>
+                                <span class="severity-badge severity-high">HIGH</span>
+                            </div>
+                            <div class="finding-description">Critical resources without monitoring alarms</div>
+
+                            <div class="finding-recommendation">💡 Configure CloudWatch alarms for CPU, memory, disk, and application metrics</div>
+
+                        </div>
+
+                    </div>
+                </div>
+
+                <div id="medium" class="tab-content">
+                    <div class="findings-list">
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[EC2] Unassociated Elastic IPs</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">2 Elastic IP(s) not associated with any instance</div>
+
+                            <div class="finding-recommendation">💡 Release unused Elastic IPs to avoid unnecessary charges ($0.005/hour per unassociated EIP)</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[EC2] Unassociated Elastic IP</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">Elastic IP not associated with any resource</div>
+
+                            <div class="finding-resource">Resource: 18.197.187.205</div>
+
+                            <div class="finding-recommendation">💡 Associate with an instance or release to avoid charges</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[EC2] Unassociated Elastic IP</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">Elastic IP not associated with any resource</div>
+
+                            <div class="finding-resource">Resource: 3.74.125.168</div>
+
+                            <div class="finding-recommendation">💡 Associate with an instance or release to avoid charges</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[Cognito] Cognito MFA recommendation</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">Ensure MFA is enabled for Cognito user pools</div>
+
+                            <div class="finding-recommendation">💡 Enable MFA for all user pools to enhance security</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[RDS] RDS best practices check</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">Verify instance prod-aurora-db-postgres configuration</div>
+
+                            <div class="finding-resource">Resource: prod-aurora-db-postgres</div>
+
+                            <div class="finding-recommendation">💡 Ensure: Multi-AZ enabled, automated backups enabled, encryption at rest, minor version auto-upgrade</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[S3] S3 versioning not enabled</span>
+                                <span class="severity-badge severity-medium">MEDIUM</span>
+                            </div>
+                            <div class="finding-description">8 bucket(s) without versioning</div>
+
+                            <div class="finding-recommendation">💡 Enable versioning for data protection and recovery</div>
+
+                        </div>
+
+                    </div>
+                </div>
+
+                <div id="low" class="tab-content">
+                    <div class="findings-list">
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[VPC] Default security group exists</span>
+                                <span class="severity-badge severity-low">LOW</span>
+                            </div>
+                            <div class="finding-description">Default security groups should not be used</div>
+
+                            <div class="finding-resource">Resource: sg-0eec1a6ee15b0ce4f</div>
+
+                            <div class="finding-recommendation">💡 Create custom security groups with least privilege access</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[VPC] Default security group exists</span>
+                                <span class="severity-badge severity-low">LOW</span>
+                            </div>
+                            <div class="finding-description">Default security groups should not be used</div>
+
+                            <div class="finding-resource">Resource: sg-0327fed6f6362e111</div>
+
+                            <div class="finding-recommendation">💡 Create custom security groups with least privilege access</div>
+
+                        </div>
+
+                        <div class="finding">
+                            <div class="finding-title">
+                                <span>[EC2] Stopped EC2 instances</span>
+                                <span class="severity-badge severity-low">LOW</span>
+                            </div>
+                            <div class="finding-description">2 stopped instance(s) still incurring EBS costs</div>
+
+                            <div class="finding-recommendation">💡 Review stopped instances and terminate if no longer needed</div>
+
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+    
+    <script>
+        // Category chart
+        const ctx = document.getElementById('categoryChart');
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: {
+                labels: ["Network And Dns", "Compute", "Security", "Data", "Observability"],
+                datasets: [{
+                    data: [6, 3, 3, 22, 36],
+                    backgroundColor: [
+                        '#667eea',
+                        '#764ba2',
+                        '#f093fb',
+                        '#4facfe',
+                        '#43e97b',
+                        '#fa709a'
+                    ],
+                    borderWidth: 2,
+                    borderColor: '#fff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        position: 'bottom'
+                    }
+                }
+            }
+        });
+        
+        // Tab switching
+        function showTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            
+            // Remove active from all tab buttons
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Show selected tab
+            document.getElementById(tabName).classList.add('active');
+            
+            // Activate button
+            event.target.classList.add('active');
+        }
+    </script>
+</body>
+</html>
